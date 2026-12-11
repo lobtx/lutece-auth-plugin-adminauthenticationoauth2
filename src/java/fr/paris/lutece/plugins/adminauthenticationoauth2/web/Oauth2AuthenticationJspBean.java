@@ -34,8 +34,10 @@
 package fr.paris.lutece.plugins.adminauthenticationoauth2.web;
 
 import java.io.Serializable;
-import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
+import org.apache.commons.lang3.StringUtils;
 
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
@@ -43,19 +45,25 @@ import jakarta.inject.Named;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
+import fr.paris.lutece.plugins.adminauthenticationoauth2.business.authentication.AdminOauth2User;
 import fr.paris.lutece.plugins.adminauthenticationoauth2.service.Oauth2Utils;
 import fr.paris.lutece.portal.business.user.AdminUser;
 import fr.paris.lutece.portal.service.admin.AdminAuthenticationService;
 import fr.paris.lutece.portal.service.security.AccessLogService;
 import fr.paris.lutece.portal.service.security.AccessLoggerConstants;
-import fr.paris.lutece.portal.service.util.AppLogService;
 import fr.paris.lutece.portal.service.util.AppPathService;
+import fr.paris.lutece.portal.service.util.AppPropertiesService;
 
 @RequestScoped
 @Named
 public class Oauth2AuthenticationJspBean implements Serializable
 {
     private static final long serialVersionUID = 1L;
+
+    // name of the parameter of the logout URL giving the URL to come back to (redirect_uri or post_logout_redirect_uri)
+    private static final String PROPERTY_LOGOUT_REDIRECT_PARAMETER = "adminauthenticationoauth2.logout.redirectParameter";
+    private static final String DEFAULT_LOGOUT_REDIRECT_PARAMETER = "redirect_uri";
+    private static final String PARAMETER_ID_TOKEN_HINT = "id_token_hint";
 
     @Inject
     private AccessLogService _accessLogService;
@@ -80,27 +88,66 @@ public class Oauth2AuthenticationJspBean implements Serializable
             AdminAuthenticationService.getInstance( ).unregisterUser( request );
         }
 
-        StringBuilder strLogoutUrl = new StringBuilder( AdminAuthenticationService.getInstance( ).getDoLogoutUrl( ) );
-
-        try
-        {
-            String redirect = "?redirect_uri=";
-            if (strLogoutUrl.toString().contains(redirect)) {
-                AppLogService.info("redirect is already present in the logout url");
-            } else {
-                strLogoutUrl.append( redirect )
-                        .append( URLEncoder.encode( AppPathService.getAbsoluteUrl( request, AppPathService.getAdminMenuUrl( ) ), "UTF-8" ) );
-            }
-        }
-        catch( UnsupportedEncodingException e )
-        {
-            AppLogService.error( e );
-        }
+        String strLogoutUrl = buildLogoutUrl( AdminAuthenticationService.getInstance( ).getDoLogoutUrl( ), user,
+                AppPathService.getAbsoluteUrl( request, AppPathService.getAdminMenuUrl( ) ) );
 
         _accessLogService.info( AccessLoggerConstants.EVENT_TYPE_CONNECT, Oauth2Utils.CONSTANT_ACTION_DOLOGOUT, user, null,
                 Oauth2Utils.CONSTANT_BO );
 
-        return strLogoutUrl.toString( );
+        return strLogoutUrl;
+    }
+
+    /**
+     * Builds the logout URL of the OAuth2 server: adds the redirection to the back office (unless the URL already has one)
+     * and the ID token of the user (id_token_hint), so that the server logs out without asking for a confirmation.
+     *
+     * @param strServerLogoutUrl
+     *            The logout URL of the OAuth2 server
+     * @param user
+     *            The logged out user
+     * @param strRedirectUrl
+     *            The URL to come back to after the logout
+     * @return The logout URL
+     */
+    static String buildLogoutUrl( String strServerLogoutUrl, AdminUser user, String strRedirectUrl )
+    {
+        if ( StringUtils.isBlank( strServerLogoutUrl ) )
+        {
+            return strServerLogoutUrl;
+        }
+
+        StringBuilder sbUrl = new StringBuilder( strServerLogoutUrl );
+
+        // redirect_uri (default, as in v7) or post_logout_redirect_uri (OpenID Connect)
+        if ( !strServerLogoutUrl.contains( "redirect_uri=" ) && StringUtils.isNotBlank( strRedirectUrl ) )
+        {
+            String strParameter = AppPropertiesService.getProperty( PROPERTY_LOGOUT_REDIRECT_PARAMETER, DEFAULT_LOGOUT_REDIRECT_PARAMETER );
+            appendParameter( sbUrl, strParameter, strRedirectUrl );
+        }
+
+        if ( !strServerLogoutUrl.contains( PARAMETER_ID_TOKEN_HINT + "=" ) && user instanceof AdminOauth2User oauth2User
+                && oauth2User.getToken( ) != null && StringUtils.isNotBlank( oauth2User.getToken( ).getIdTokenString( ) ) )
+        {
+            appendParameter( sbUrl, PARAMETER_ID_TOKEN_HINT, oauth2User.getToken( ).getIdTokenString( ) );
+        }
+
+        return sbUrl.toString( );
+    }
+
+    /**
+     * Appends an encoded parameter to an URL, with the right separator
+     *
+     * @param sbUrl
+     *            The URL
+     * @param strName
+     *            The parameter name
+     * @param strValue
+     *            The parameter value
+     */
+    private static void appendParameter( StringBuilder sbUrl, String strName, String strValue )
+    {
+        sbUrl.append( sbUrl.indexOf( "?" ) < 0 ? '?' : '&' ).append( strName ).append( '=' )
+                .append( URLEncoder.encode( strValue, StandardCharsets.UTF_8 ) );
     }
 
 }
