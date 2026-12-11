@@ -47,10 +47,11 @@ import fr.paris.lutece.portal.service.util.AppPropertiesService;
 import fr.paris.lutece.util.url.UrlItem;
 import org.apache.commons.lang3.StringUtils;
 
-import javax.servlet.*;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpSession;
+import jakarta.enterprise.inject.spi.CDI;
+import jakarta.servlet.*;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -67,6 +68,7 @@ public class AdminOauth2Filter implements Filter {
     private boolean _bValidateRefreshToken;
     private List<String> _listUsePromptWhiteUrls;
     private Map<String, List<String>> _mapUsePromptWhiteHeaders;
+    private TokenService _tokenService;
 
     /**
      *
@@ -119,7 +121,7 @@ public class AdminOauth2Filter implements Filter {
                         if (oauth2User.getToken() != null && oauth2User.getToken().getRefreshToken() != null) {
                             AuthServerConf authServerConf = Oauth2Utils.getAuthServerConf();
                             AuthClientConf authClientConf = Oauth2Utils.getAuthClientConf();
-                            Token token = TokenService.getService().getTokenByRefreshToken(authClientConf,
+                            Token token = _tokenService.getTokenByRefreshToken(authClientConf,
                                     authServerConf, oauth2User.getToken().getRefreshToken());
                             if (token == null) {
                                 AdminAuthenticationService.getInstance().logoutUser(request);
@@ -143,6 +145,8 @@ public class AdminOauth2Filter implements Filter {
      */
     @Override
     public void init(FilterConfig config) {
+        // This filter is declared in the plugin descriptor and instantiated by reflection: CDI lookup
+        _tokenService = CDI.current().select(TokenService.class).get();
         _bUsePromptNone = AppPropertiesService.getPropertyBoolean(Oauth2Utils.PROPERTY_USE_PROMPT_NONE, false);
         _bValidateRefreshToken = AppPropertiesService.getPropertyBoolean(Oauth2Utils.PROPERTY_VALIDATE_REFRESH_TOKEN,
                 false);

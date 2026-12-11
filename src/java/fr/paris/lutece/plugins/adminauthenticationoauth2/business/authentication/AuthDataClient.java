@@ -48,9 +48,9 @@ import fr.paris.lutece.portal.service.util.AppLogService;
 import fr.paris.lutece.portal.service.util.AppPathService;
 import org.apache.commons.lang3.StringUtils;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
@@ -69,6 +69,27 @@ public class AuthDataClient extends AbstractDataClient
         _mapper.disable( DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES );
     }
 
+    private Oauth2Service _oauth2Service;
+
+    /**
+     * Default constructor
+     */
+    public AuthDataClient( )
+    {
+        // Default constructor
+    }
+
+    /**
+     * Constructor used by the CDI producer
+     * 
+     * @param oauth2Service
+     *            the Oauth2 service
+     */
+    public AuthDataClient( Oauth2Service oauth2Service )
+    {
+        _oauth2Service = oauth2Service;
+    }
+
     /**
      * {@inheritDoc }
      */
@@ -78,7 +99,7 @@ public class AuthDataClient extends AbstractDataClient
         try
         {
             Map<String, Object> mapUserInfo = parse( getData( token ) );
-            Oauth2Service.getInstance( ).processAuthentication( request, mapUserInfo, token );
+            _oauth2Service.processAuthentication( request, mapUserInfo, token );
             Oauth2Service.redirect( request, response );
 
         }
@@ -162,11 +183,11 @@ public class AuthDataClient extends AbstractDataClient
 
                 if ( Constants.ERROR_TYPE_INVALID_STATE.equals( strError ) || Constants.ERROR_TYPE_RETRIEVING_AUTHORIZATION_CODE.equals( strError ) )
                 {
-                    AppLogService.debug( "Oauth 2 error  " + strError + " redirect on default url" );
+                    AppLogService.debug( "Oauth 2 error  {} redirect on default url", strError );
                 }
                 else
                 {
-                    AppLogService.error( "Oauth 2 error  " + strError + " redirect on default url" );
+                    AppLogService.error( "Oauth 2 error  {} redirect on default url", strError );
                 }
 
                 response.sendRedirect( AppPathService.getAbsoluteUrl( request, AppPathService.getRootForwardUrl( ) ) );

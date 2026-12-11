@@ -33,33 +33,22 @@
  */
 package fr.paris.lutece.plugins.adminauthenticationoauth2.service.session;
 
-import fr.paris.lutece.plugins.adminauthenticationoauth2.service.Oauth2Utils;
-import fr.paris.lutece.portal.service.spring.SpringContextService;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Named;
 
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
+@ApplicationScoped
+@Named( Oauth2AdminUserSessionService.BEAN_LUTECE_USER_SESSION_SERVICE )
 public class Oauth2AdminUserSessionService implements IOauth2AdminUserSessionService
 {
     public static final String BEAN_LUTECE_USER_SESSION_SERVICE = "adminauthenticationoauth2.oauth2AdminUserSessionService";
 
-    private static IOauth2AdminUserSessionService _singleton;
-    private static Map<String, Oauth2AdminUserSession> _hashSession;
-    private static Map<String, Set<String>> _hashAdminUserName;
-
-    public static IOauth2AdminUserSessionService getInstance( )
-    {
-        if ( _singleton == null )
-        {
-            _singleton = SpringContextService.getBean( BEAN_LUTECE_USER_SESSION_SERVICE );
-            _hashSession = new HashMap<>( );
-            _hashAdminUserName = new HashMap<>( );
-        }
-
-        return _singleton;
-    }
+    private Map<String, Oauth2AdminUserSession> _hashSession = new HashMap<>( );
+    private Map<String, Set<String>> _hashAdminUserName = new HashMap<>( );
 
     public boolean isAdminUserUpToDate( String strSession )
     {

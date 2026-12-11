@@ -71,8 +71,8 @@ import fr.paris.lutece.plugins.adminauthenticationoauth2.service.Oauth2Utils;
 import fr.paris.lutece.plugins.oauth2.business.AuthClientConf;
 import fr.paris.lutece.plugins.oauth2.business.AuthServerConf;
 import fr.paris.lutece.plugins.oauth2.business.Token;
-import fr.paris.lutece.plugins.oauth2.service.DataClientService;
 import fr.paris.lutece.plugins.oauth2.service.TokenService;
+import fr.paris.lutece.plugins.priority.annotation.LutecePriority;
 import fr.paris.lutece.portal.business.user.AdminUser;
 import fr.paris.lutece.portal.business.user.authentication.AdminAuthentication;
 import fr.paris.lutece.portal.service.admin.AccessDeniedException;
@@ -81,8 +81,12 @@ import fr.paris.lutece.portal.service.security.UserNotSignedException;
 import fr.paris.lutece.portal.service.util.AppLogService;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Alternative;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -91,7 +95,21 @@ import java.util.Map;
 /**
  * Data authentication module for admin authentication
  */
+@ApplicationScoped
+@Named( "adminAuthenticationModule" )
+@Alternative
+@LutecePriority( "adminAuthenticationModule.AdminOauth2Authentication" )
 public class AdminOauth2Authentication implements AdminAuthentication {
+
+    @Inject
+    private Oauth2Service _oauth2Service;
+
+    @Inject
+    private TokenService _tokenService;
+
+    @Inject
+    @Named( "adminauthenticationoauth2.authDataClient" )
+    private AuthDataClient _authDataClient;
 
     /**
      *
@@ -146,15 +164,16 @@ public class AdminOauth2Authentication implements AdminAuthentication {
         if (user instanceof AdminOauth2User) {
             AdminOauth2User userOauth = (AdminOauth2User) user;
             if (userOauth.getToken().getRefreshToken() != null) {
-                AuthDataClient authDataClient = (AuthDataClient) DataClientService.instance()
-                        .getClient(Oauth2Utils.AUTH_DATA_CLIENT_NAME);
+                // The user info is reloaded with the data client of this plugin (adminAuthData). In v7 the
+                // client named "authData" was looked up, which is the front office one of mylutece-oauth2
+                AuthDataClient authDataClient = _authDataClient;
                 AuthServerConf authServerConf = Oauth2Utils.getAuthServerConf();
                 AuthClientConf authClientConf = Oauth2Utils.getAuthClientConf();
-                Token token = TokenService.getService().getTokenByRefreshToken(authClientConf, authServerConf,
+                Token token = _tokenService.getTokenByRefreshToken(authClientConf, authServerConf,
                         userOauth.getToken().getRefreshToken());
                 try {
                     Map<String, Object> mapUserInfo = authDataClient.parse(authDataClient.getData(token));
-                    return Oauth2Service.getInstance().processAuthentication(request, mapUserInfo, token);
+                    return _oauth2Service.processAuthentication(request, mapUserInfo, token);
                 } catch (IOException e) {
                     AppLogService.error("error during retrieving user info with refresh token  ", e);
                 } catch (AccessDeniedException | UserNotSignedException e) {

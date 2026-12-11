@@ -40,13 +40,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 import org.apache.commons.lang3.StringUtils;
 
 import fr.paris.lutece.plugins.adminauthenticationoauth2.business.authentication.AdminOauth2User;
-import fr.paris.lutece.plugins.adminauthenticationoauth2.service.session.Oauth2AdminUserSessionService;
 import fr.paris.lutece.plugins.oauth2.business.Token;
 import fr.paris.lutece.portal.business.user.AdminUser;
 import fr.paris.lutece.portal.business.user.AdminUserHome;
@@ -60,85 +61,76 @@ import fr.paris.lutece.portal.service.util.AppPropertiesService;
 /**
  * Oauth2 Service.
  */
-public final class Oauth2Service
+@ApplicationScoped
+public class Oauth2Service
 {
     /** The attribute user mapping. */
-    private static Map<String, List<String>> ATTRIBUTE_USER_MAPPING;
+    private Map<String, List<String>> ATTRIBUTE_USER_MAPPING;
 
     /** The attribute user key name. */
-    private static String [ ] ATTRIBUTE_USER_KEY_NAME;
-
-    /** The singleton. */
-    private static Oauth2Service _singleton;
+    private String [ ] ATTRIBUTE_USER_KEY_NAME;
 
     /**
-     * private constructor.
+     * Default constructor for CDI.
      */
-    private Oauth2Service( )
+    public Oauth2Service( )
     {
+        // Default constructor
     }
 
     /**
-     * Gets the instance.
-     *
-     * @return the instance
+     * Initializes the user attributes mapping.
      */
-    public static Oauth2Service getInstance( )
+    @PostConstruct
+    void initUserMapping( )
     {
-        if ( _singleton == null )
+        String strTabUserKey = AppPropertiesService.getProperty( Oauth2Utils.PROPERTY_USER_KEY_NAME );
+        if ( StringUtils.isNotBlank( strTabUserKey ) )
         {
+            ATTRIBUTE_USER_KEY_NAME = strTabUserKey.split( Oauth2Utils.SEPARATOR );
+        }
+        String strUserMappingAttributes = AppPropertiesService.getProperty( Oauth2Utils.PROPERTY_USER_MAPPING_ATTRIBUTES );
+        ATTRIBUTE_USER_MAPPING = new HashMap<>( );
 
-            _singleton = new Oauth2Service( );
-            String strTabUserKey = AppPropertiesService.getProperty( Oauth2Utils.PROPERTY_USER_KEY_NAME );
-            if ( StringUtils.isNotBlank( strTabUserKey ) )
+        if ( StringUtils.isNotBlank( strUserMappingAttributes ) )
+        {
+            String [ ] tabUserProperties = strUserMappingAttributes.split( Oauth2Utils.SEPARATOR );
+            String [ ] tabPropertiesValues;
+            String userProperties;
+
+            for ( int i = 0; i < tabUserProperties.length; i++ )
             {
-                ATTRIBUTE_USER_KEY_NAME = strTabUserKey.split( Oauth2Utils.SEPARATOR );
-            }
-            String strUserMappingAttributes = AppPropertiesService.getProperty( Oauth2Utils.PROPERTY_USER_MAPPING_ATTRIBUTES );
-            ATTRIBUTE_USER_MAPPING = new HashMap<>( );
+                userProperties = AppPropertiesService.getProperty( Oauth2Utils.CONSTANT_LUTECE_USER_PROPERTIES_PATH + "." + tabUserProperties [i] );
 
-            if ( StringUtils.isNotBlank( strUserMappingAttributes ) )
-            {
-                String [ ] tabUserProperties = strUserMappingAttributes.split( Oauth2Utils.SEPARATOR );
-                String [ ] tabPropertiesValues;
-                String userProperties;
-
-                for ( int i = 0; i < tabUserProperties.length; i++ )
+                if ( StringUtils.isNotBlank( userProperties ) )
                 {
-                    userProperties = AppPropertiesService.getProperty( Oauth2Utils.CONSTANT_LUTECE_USER_PROPERTIES_PATH + "." + tabUserProperties [i] );
 
-                    if ( StringUtils.isNotBlank( userProperties ) )
+                    if ( userProperties.contains( Oauth2Utils.SEPARATOR ) )
                     {
+                        tabPropertiesValues = userProperties.split( Oauth2Utils.SEPARATOR );
 
-                        if ( userProperties.contains( Oauth2Utils.SEPARATOR ) )
+                        for ( int n = 0; i < tabPropertiesValues.length; n++ )
                         {
-                            tabPropertiesValues = userProperties.split( Oauth2Utils.SEPARATOR );
-
-                            for ( int n = 0; i < tabPropertiesValues.length; n++ )
+                            if ( !ATTRIBUTE_USER_MAPPING.containsKey( tabPropertiesValues[n] ) )
                             {
-                                if ( !ATTRIBUTE_USER_MAPPING.containsKey( tabPropertiesValues[n] ) )
-                                {
-                                    ATTRIBUTE_USER_MAPPING.put( tabPropertiesValues[n], new ArrayList<>( ) );
-                                }
-                                ATTRIBUTE_USER_MAPPING.get( tabPropertiesValues [n] ).add( tabUserProperties [i] );
+                                ATTRIBUTE_USER_MAPPING.put( tabPropertiesValues[n], new ArrayList<>( ) );
                             }
-
-                        }
-                        else
-                        {
-                            if ( !ATTRIBUTE_USER_MAPPING.containsKey( userProperties ) )
-                            {
-                                ATTRIBUTE_USER_MAPPING.put( userProperties, new ArrayList<>( ) );
-                            }
-                            ATTRIBUTE_USER_MAPPING.get( userProperties ).add( tabUserProperties [i] );
+                            ATTRIBUTE_USER_MAPPING.get( tabPropertiesValues [n] ).add( tabUserProperties [i] );
                         }
 
                     }
+                    else
+                    {
+                        if ( !ATTRIBUTE_USER_MAPPING.containsKey( userProperties ) )
+                        {
+                            ATTRIBUTE_USER_MAPPING.put( userProperties, new ArrayList<>( ) );
+                        }
+                        ATTRIBUTE_USER_MAPPING.get( userProperties ).add( tabUserProperties [i] );
+                    }
+
                 }
             }
         }
-
-        return _singleton;
     }
 
     /**
@@ -287,7 +279,7 @@ public final class Oauth2Service
     public static void redirect( HttpServletRequest request, HttpServletResponse response ) throws IOException
     {
         String strNextURL = AdminAuthenticationService.getInstance( ).getLoginNextUrl( request );
-        AppLogService.debug( "Next URL : " + strNextURL );
+        AppLogService.debug( "Next URL : {}", strNextURL );
 
         if ( strNextURL == null )
         {

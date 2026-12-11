@@ -36,8 +36,9 @@ package fr.paris.lutece.plugins.adminauthenticationoauth2.service;
 import fr.paris.lutece.plugins.adminauthenticationoauth2.business.authentication.AdminOauth2Authentication;
 import fr.paris.lutece.plugins.oauth2.business.AuthClientConf;
 import fr.paris.lutece.plugins.oauth2.business.AuthServerConf;
-import fr.paris.lutece.portal.service.spring.SpringContextService;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
+import fr.paris.lutece.portal.service.util.CdiHelper;
+import jakarta.enterprise.inject.spi.CDI;
 
 /**
  * Constants
@@ -45,9 +46,11 @@ import fr.paris.lutece.portal.service.util.AppPropertiesService;
 public final class Oauth2Utils
 {
     // Beans properties names
-    public static final String AUTHENTICATION_BEAN_NAME = "adminauthenticationoauth2.authentication";
     private static final String BEAN_AUTH_SERVER_CONF = "adminauthenticationoauth2.server";
     private static final String BEAN_AUTH_CLIENT_CONF = "adminauthenticationoauth2.client";
+    // Properties giving the CDI names of the AuthServerConf and AuthClientConf beans
+    private static final String PROPERTY_AUTH_SERVER_CONF = "adminauthenticationoauth2.authServerConf";
+    private static final String PROPERTY_AUTH_CLIENT_CONF = "adminauthenticationoauth2.authClientConf";
 
 
     // OAuth2 properties names
@@ -104,7 +107,8 @@ public final class Oauth2Utils
     {
         if ( _authServerConf == null )
         {
-            _authServerConf = SpringContextService.getBean( BEAN_AUTH_SERVER_CONF );
+            _authServerConf = CdiHelper.getReference( AuthServerConf.class,
+                    AppPropertiesService.getProperty( PROPERTY_AUTH_SERVER_CONF, BEAN_AUTH_SERVER_CONF ) );
         }
         return _authServerConf;
     }
@@ -113,7 +117,8 @@ public final class Oauth2Utils
     {
         if ( _authClientConf == null )
         {
-            _authClientConf = SpringContextService.getBean( BEAN_AUTH_CLIENT_CONF );
+            _authClientConf = CdiHelper.getReference( AuthClientConf.class,
+                    AppPropertiesService.getProperty( PROPERTY_AUTH_CLIENT_CONF, BEAN_AUTH_CLIENT_CONF ) );
         }
         return _authClientConf;
     }
@@ -122,7 +127,7 @@ public final class Oauth2Utils
     {
         if ( _authService == null )
         {
-            _authService = SpringContextService.getBean( AUTHENTICATION_BEAN_NAME );
+            _authService = CDI.current( ).select( AdminOauth2Authentication.class ).get( );
         }
         return _authService;
     }

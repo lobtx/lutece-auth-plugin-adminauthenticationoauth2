@@ -47,8 +47,8 @@ import fr.paris.lutece.portal.service.util.AppLogService;
 import fr.paris.lutece.util.json.JsonResponse;
 import fr.paris.lutece.util.json.JsonUtil;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
@@ -66,6 +66,27 @@ public class AuthDataClientJson extends AbstractDataClient
         _mapper.disable( DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES );
     }
 
+    private Oauth2Service _oauth2Service;
+
+    /**
+     * Default constructor
+     */
+    public AuthDataClientJson( )
+    {
+        // Default constructor
+    }
+
+    /**
+     * Constructor used by the CDI producer
+     * 
+     * @param oauth2Service
+     *            the Oauth2 service
+     */
+    public AuthDataClientJson( Oauth2Service oauth2Service )
+    {
+        _oauth2Service = oauth2Service;
+    }
+
     /**
      * {@inheritDoc }
      */
@@ -75,7 +96,7 @@ public class AuthDataClientJson extends AbstractDataClient
         try
         {
             Map<String, Object> mapUserInfo = parse( getData( token ) );
-            Oauth2Service.getInstance( ).processAuthentication( request, mapUserInfo, token );
+            _oauth2Service.processAuthentication( request, mapUserInfo, token );
 
             AdminUser user = AdminUserService.getAdminUser( request );
             byte [ ] strJsonResultAUth = JsonUtil.buildJsonResponse( new JsonResponse( user != null ) ).getBytes( );

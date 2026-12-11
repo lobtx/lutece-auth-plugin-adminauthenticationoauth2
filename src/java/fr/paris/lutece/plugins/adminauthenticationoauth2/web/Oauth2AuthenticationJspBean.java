@@ -37,8 +37,11 @@ import java.io.Serializable;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
+import jakarta.enterprise.context.RequestScoped;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 
 import fr.paris.lutece.plugins.adminauthenticationoauth2.service.Oauth2Utils;
 import fr.paris.lutece.portal.business.user.AdminUser;
@@ -48,8 +51,14 @@ import fr.paris.lutece.portal.service.security.AccessLoggerConstants;
 import fr.paris.lutece.portal.service.util.AppLogService;
 import fr.paris.lutece.portal.service.util.AppPathService;
 
+@RequestScoped
+@Named
 public class Oauth2AuthenticationJspBean implements Serializable
 {
+    private static final long serialVersionUID = 1L;
+
+    @Inject
+    private AccessLogService _accessLogService;
 
     /**
      * Process the logout of user
@@ -88,7 +97,7 @@ public class Oauth2AuthenticationJspBean implements Serializable
             AppLogService.error( e );
         }
 
-        AccessLogService.getInstance( ).info( AccessLoggerConstants.EVENT_TYPE_CONNECT, Oauth2Utils.CONSTANT_ACTION_DOLOGOUT, user, null,
+        _accessLogService.info( AccessLoggerConstants.EVENT_TYPE_CONNECT, Oauth2Utils.CONSTANT_ACTION_DOLOGOUT, user, null,
                 Oauth2Utils.CONSTANT_BO );
 
         return strLogoutUrl.toString( );

@@ -33,10 +33,13 @@
  */
 package fr.paris.lutece.plugins.adminauthenticationoauth2.service.listener;
 
+import fr.paris.lutece.plugins.adminauthenticationoauth2.service.session.IOauth2AdminUserSessionService;
 import fr.paris.lutece.plugins.adminauthenticationoauth2.service.session.Oauth2AdminUserSessionService;
 
-import javax.servlet.http.HttpSessionEvent;
-import javax.servlet.http.HttpSessionListener;
+import jakarta.enterprise.inject.literal.NamedLiteral;
+import jakarta.enterprise.inject.spi.CDI;
+import jakarta.servlet.http.HttpSessionEvent;
+import jakarta.servlet.http.HttpSessionListener;
 
 /**
  * Oauth2AdminUserSessionListener
@@ -58,6 +61,7 @@ public final class Oauth2AdminUserSessionListener implements HttpSessionListener
     @Override
     public void sessionDestroyed( HttpSessionEvent sessionEvent )
     {
-        Oauth2AdminUserSessionService.getInstance( ).removeAdminUserSession( sessionEvent.getSession( ).getId( ) );
+        CDI.current( ).select( IOauth2AdminUserSessionService.class, NamedLiteral.of( Oauth2AdminUserSessionService.BEAN_LUTECE_USER_SESSION_SERVICE ) ).get( )
+                .removeAdminUserSession( sessionEvent.getSession( ).getId( ) );
     }
 }
